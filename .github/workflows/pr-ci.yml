@@ -1,0 +1,37 @@
+name: PR CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  websocket-upload:
+    name: WebSocket upload and backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          check-latest: true
+      - name: Install locked dependencies
+        env:
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify installed WebSocket versions
+        run: npm ls ws
+      - name: Backend tests
+        run: npm run test:backend
+      - name: Real WebSocket upload and download
+        run: node --test test/ws-upload-smoke.cjs
+      - name: Ensure lockfile unchanged
+        run: git diff --exit-code -- package-lock.json
